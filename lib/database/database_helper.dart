@@ -1,6 +1,4 @@
-
 import 'dart:math';
-import 'database/database_helper.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
@@ -10,33 +8,24 @@ class DatabaseHelper {
 
   static final DatabaseHelper instance = DatabaseHelper._();
 
-  static const FlutterSecureStorage _secureStorage =
-  FlutterSecureStorage();
-
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
   static const String _keyName = 'expense_ease_database_key';
 
   Future<Database>? _database;
 
-  Future<Database> get database =>
-      _database ??= _initializeDatabase();
+  Future<Database> get database => _database ??= _initializeDatabase();
 
+  /// Securely retrieves or generates a 256-bit AES key stored in Flutter Secure Storage
   Future<String> _getEncryptionKey() async {
     String? key = await _secureStorage.read(key: _keyName);
 
-    if (key != null) {
+    if (key != null && key.isNotEmpty) {
       return key;
     }
 
     final random = Random.secure();
-
-    final bytes = List<int>.generate(
-      32,
-          (_) => random.nextInt(256),
-    );
-
-    key = bytes
-        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-        .join();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    key = bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
 
     await _secureStorage.write(
       key: _keyName,
@@ -46,18 +35,16 @@ class DatabaseHelper {
     return key;
   }
 
+  /// Initializes the SQLCipher encrypted SQLite database
   Future<Database> _initializeDatabase() async {
-    final databasePath = join(
-      await getDatabasesPath(),
-      'expense_ease.db',
-    );
-
+    final databasesPath = await getDatabasesPath();
+    final path = join(databasesPath, 'expense_ease.db');
     final encryptionKey = await _getEncryptionKey();
 
     return openDatabase(
-      databasePath,
+      path,
       password: encryptionKey,
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE transactions (
@@ -66,39 +53,42 @@ class DatabaseHelper {
             amount REAL NOT NULL,
             category TEXT NOT NULL,
             date TEXT NOT NULL,
-            is_income INTEGER NOT NULL
+            is_income INTEGER NOT NULL,
+            description TEXT
           )
         ''');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            'ALTER TABLE transactions ADD COLUMN description TEXT DEFAULT ""',
+          );
+        }
       },
     );
   }
 
-  Future<int> insertTransaction(
-      Map<String, dynamic> transaction,
-      ) async {
+  /// Create - Insert a new transaction
+  Future<int> insertTransaction(Map<String, dynamic> transaction) async {
     final db = await database;
-
-    return db.insert(
-      'transactions',
-      transaction,
-    );
+    return db.insert('transactions', transaction);
   }
 
+  /// Read - Fetch all transactions sorted by date (newest first)
   Future<List<Map<String, dynamic>>> getTransactions() async {
     final db = await database;
-
     return db.query(
       'transactions',
       orderBy: 'date DESC, id DESC',
     );
   }
 
+  /// Update - Modify an existing transaction by ID
   Future<int> updateTransaction(
       int id,
       Map<String, dynamic> transaction,
       ) async {
     final db = await database;
-
     return db.update(
       'transactions',
       transaction,
@@ -107,9 +97,9 @@ class DatabaseHelper {
     );
   }
 
+  /// Delete - Remove a transaction by ID
   Future<int> deleteTransaction(int id) async {
     final db = await database;
-
     return db.delete(
       'transactions',
       where: 'id = ?',
