@@ -5,12 +5,14 @@ import '../models/transaction.dart';
 class ExpenseProvider with ChangeNotifier {
   final List<Transaction> _transactions = [];
   bool _isLoading = true;
+  String _currentUserEmail = '';
   String _searchQuery = '';
   String _selectedCategory = 'All';
   String _selectedType = 'All'; // 'All', 'Expense', 'Income'
 
   List<Transaction> get transactions => List.unmodifiable(_transactions);
   bool get isLoading => _isLoading;
+  String get currentUserEmail => _currentUserEmail;
   String get searchQuery => _searchQuery;
   String get selectedCategory => _selectedCategory;
   String get selectedType => _selectedType;
@@ -60,17 +62,27 @@ class ExpenseProvider with ChangeNotifier {
     return breakdown;
   }
 
-  Future<void> loadTransactions() async {
+  Future<void> setCurrentUser(String email) async {
+    final formattedEmail = email.trim().toLowerCase();
+    if (_currentUserEmail != formattedEmail) {
+      _currentUserEmail = formattedEmail;
+      await loadTransactions();
+    }
+  }
+
+  Future<void> loadTransactions([String? userEmail]) async {
     _isLoading = true;
     notifyListeners();
 
+    final targetUser = (userEmail ?? _currentUserEmail).trim().toLowerCase();
+
     try {
-      final data = await DatabaseHelper.instance.getTransactions();
+      final data = await DatabaseHelper.instance.getTransactions(targetUser);
       _transactions
         ..clear()
         ..addAll(data.map((map) => Transaction.fromMap(map)));
     } catch (e) {
-      debugPrint('Error loading transactions: $e');
+      debugPrint('Error loading transactions for $targetUser: $e');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -79,7 +91,11 @@ class ExpenseProvider with ChangeNotifier {
 
   Future<bool> addTransaction(Transaction transaction) async {
     try {
-      await DatabaseHelper.instance.insertTransaction(transaction.toMap());
+      final txWithUser = transaction.userEmail.isEmpty
+          ? transaction.copyWith(userEmail: _currentUserEmail)
+          : transaction;
+
+      await DatabaseHelper.instance.insertTransaction(txWithUser.toMap());
       await loadTransactions();
       return true;
     } catch (e) {
@@ -91,9 +107,13 @@ class ExpenseProvider with ChangeNotifier {
   Future<bool> updateTransaction(Transaction transaction) async {
     if (transaction.id == null) return false;
     try {
+      final txWithUser = transaction.userEmail.isEmpty
+          ? transaction.copyWith(userEmail: _currentUserEmail)
+          : transaction;
+
       await DatabaseHelper.instance.updateTransaction(
-        transaction.id!,
-        transaction.toMap(),
+        txWithUser.id!,
+        txWithUser.toMap(),
       );
       await loadTransactions();
       return true;

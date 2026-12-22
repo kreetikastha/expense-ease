@@ -1,5 +1,6 @@
 class Transaction {
   final int? id;
+  final String userEmail;
   final String title;
   final double amount;
   final String category;
@@ -9,6 +10,7 @@ class Transaction {
 
   const Transaction({
     this.id,
+    this.userEmail = '',
     required this.title,
     required this.amount,
     required this.category,
@@ -20,6 +22,7 @@ class Transaction {
   Map<String, dynamic> toMap() {
     return {
       if (id != null) 'id': id,
+      'user_email': userEmail,
       'title': title,
       'amount': amount,
       'category': category,
@@ -32,6 +35,7 @@ class Transaction {
   factory Transaction.fromMap(Map<String, dynamic> map) {
     return Transaction(
       id: map['id'] as int?,
+      userEmail: map['user_email'] as String? ?? '',
       title: map['title'] as String? ?? '',
       amount: (map['amount'] as num?)?.toDouble() ?? 0.0,
       category: map['category'] as String? ?? 'Other',
@@ -45,6 +49,7 @@ class Transaction {
 
   Transaction copyWith({
     int? id,
+    String? userEmail,
     String? title,
     double? amount,
     String? category,
@@ -54,6 +59,7 @@ class Transaction {
   }) {
     return Transaction(
       id: id ?? this.id,
+      userEmail: userEmail ?? this.userEmail,
       title: title ?? this.title,
       amount: amount ?? this.amount,
       category: category ?? this.category,

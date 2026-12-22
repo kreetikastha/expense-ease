@@ -44,11 +44,12 @@ class DatabaseHelper {
     return openDatabase(
       path,
       password: encryptionKey,
-      version: 2,
+      version: 3,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE transactions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_email TEXT NOT NULL DEFAULT '',
             title TEXT NOT NULL,
             amount REAL NOT NULL,
             category TEXT NOT NULL,
@@ -64,6 +65,11 @@ class DatabaseHelper {
             'ALTER TABLE transactions ADD COLUMN description TEXT DEFAULT ""',
           );
         }
+        if (oldVersion < 3) {
+          await db.execute(
+            'ALTER TABLE transactions ADD COLUMN user_email TEXT DEFAULT ""',
+          );
+        }
       },
     );
   }
@@ -74,9 +80,17 @@ class DatabaseHelper {
     return db.insert('transactions', transaction);
   }
 
-  /// Read - Fetch all transactions sorted by date (newest first)
-  Future<List<Map<String, dynamic>>> getTransactions() async {
+  /// Read - Fetch transactions (filtered by user_email if provided, sorted by date)
+  Future<List<Map<String, dynamic>>> getTransactions([String? userEmail]) async {
     final db = await database;
+    if (userEmail != null && userEmail.isNotEmpty) {
+      return db.query(
+        'transactions',
+        where: 'user_email = ?',
+        whereArgs: [userEmail],
+        orderBy: 'date DESC, id DESC',
+      );
+    }
     return db.query(
       'transactions',
       orderBy: 'date DESC, id DESC',

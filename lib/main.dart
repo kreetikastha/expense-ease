@@ -18,8 +18,15 @@ class ExpenseEaseApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(
-          create: (_) => ExpenseProvider()..loadTransactions(),
+        ChangeNotifierProxyProvider<AuthProvider, ExpenseProvider>(
+          create: (_) => ExpenseProvider(),
+          update: (_, auth, expenseProvider) {
+            final provider = expenseProvider ?? ExpenseProvider();
+            if (auth.isAuthenticated && auth.userEmail.isNotEmpty) {
+              provider.setCurrentUser(auth.userEmail);
+            }
+            return provider;
+          },
         ),
       ],
       child: MaterialApp(
