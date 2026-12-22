@@ -20,19 +20,6 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isSubmitting = false;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final auth = context.read<AuthProvider>();
-      if (!auth.isRegistered) {
-        setState(() {
-          _isRegisterMode = true;
-        });
-      }
-    });
-  }
-
-  @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
@@ -48,16 +35,16 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     final auth = context.read<AuthProvider>();
-    bool success = false;
+    String? errorMessage;
 
     if (_isRegisterMode) {
-      success = await auth.register(
+      errorMessage = await auth.register(
         _nameController.text,
         _emailController.text,
         _passwordController.text,
       );
     } else {
-      success = await auth.login(
+      errorMessage = await auth.login(
         _emailController.text,
         _passwordController.text,
       );
@@ -68,15 +55,23 @@ class _LoginScreenState extends State<LoginScreen> {
       _isSubmitting = false;
     });
 
-    if (!success) {
+    if (errorMessage != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            _isRegisterMode
-                ? 'Failed to register. Please try again.'
-                : 'Invalid email or password. Please try again.',
-          ),
+          content: Text(errorMessage),
           backgroundColor: Colors.red.shade700,
+          duration: const Duration(seconds: 4),
+          action: errorMessage.contains('Sign Up')
+              ? SnackBarAction(
+            label: 'Sign Up',
+            textColor: Colors.white,
+            onPressed: () {
+              setState(() {
+                _isRegisterMode = true;
+              });
+            },
+          )
+              : null,
         ),
       );
     }
